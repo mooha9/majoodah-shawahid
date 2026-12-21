@@ -68,6 +68,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-top:16px}
 .panel form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.panel input{flex:1;min-width:200px;border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:8px 12px;direction:ltr;text-align:left}
 .msg{font-size:13.5px;margin-top:8px}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.sync{display:inline-flex;align-items:center;gap:6px}.sync i{width:8px;height:8px;border-radius:50%;background:#9db3b2;display:inline-block}
+.sync[data-s=ok] i{background:var(--ok)}.sync[data-s=busy] i{background:#e1a23a}.sync[data-s=err] i{background:var(--bad)}
+.saved{font-size:12px;color:var(--ok);margin-top:8px;display:flex;align-items:center;gap:5px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50}.toast.show{opacity:1}
 /* ===== صفحة التقرير A4 ===== */
 .sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact;--c:#0a6d73;--cs:#e3f1f0;width:210mm;height:297mm;background:#fff;color:#1d2b2c;direction:rtl;font-family:var(--f-b);padding:9mm 10mm 8mm;display:flex;flex-direction:column;gap:3.2mm;position:relative;overflow:hidden;font-size:11.5pt;line-height:1.6}
@@ -87,6 +90,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sh-photos.n1{grid-template-columns:1fr}.sh-photos.n2{grid-template-columns:1fr 1fr}.sh-photos.n3{grid-template-columns:1fr 1fr 1fr}
 .sh-photos.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.sh-photos.n6{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}
 .sh-photos div{border-radius:2.5mm;overflow:hidden;background:var(--cs) center/cover no-repeat;border:.35mm solid var(--cs);min-height:0}
+.sh-photos div.ph{border:1.3mm solid var(--c);box-shadow:0 .6mm 1.6mm rgba(0,0,0,.12)}
 .sh-photos .ph0{display:grid;place-items:center;color:var(--c);font-size:9pt;opacity:.7}
 .sh-foot{display:grid;grid-template-columns:1fr 1fr auto;gap:4mm;align-items:end;font-size:9.8pt}
 .sh-sig{text-align:center;line-height:1.5}.sh-sig b{display:block;color:var(--c);font-size:9pt}.sh-sig span{display:block;min-height:5mm}.sh-sig .sig-img{display:block;margin:0 auto;max-height:13mm;max-width:55mm;object-fit:contain}
@@ -115,8 +119,15 @@ select::-ms-expand{display:none}
  <button class="btn" id="btnImg">حفظ صورة</button>
  <button class="btn" id="btnAll">طباعة الكل</button>
  <button class="btn primary" id="btnPrint">طباعة / PDF</button>
+ <button class="btn sync" id="btnSync" data-s="off"><i></i><span>مزامنة الأجهزة</span></button>
  <button class="btn" id="btnAct">تفعيل</button>
 </div></header>
+<div class="panel" id="syncPanel" hidden>
+ <h2 style="font-size:17px">مزامنة تقاريرك بين أجهزتك</h2>
+ <p class="note" style="margin:4px 0 0" id="syncIntro">اكتب كود الشراء نفسه (يبدأ بـ SHD) على الجوال والآيباد والكمبيوتر، وتنتقل تقاريرك وصورها وتواقيعك بينها تلقائيًا. الكود نفسه يفعّل الطباعة على كل جهاز.</p>
+ <form id="syncForm"><input id="syncCode" placeholder="SHD-XXXX-XXXX" autocomplete="off"><button class="btn primary" id="syncGo">ربط هذا الجهاز</button><button type="button" class="btn" id="syncNow" hidden>زامن الآن</button><button type="button" class="btn danger" id="syncOff" hidden>فك الربط</button><button type="button" class="btn" id="syncClose">إغلاق</button></form>
+ <div class="msg" id="syncMsg"></div>
+</div>
 <div class="panel" id="actPanel" hidden>
  <h2 style="font-size:17px">تفعيل الطباعة وحفظ الصور</h2>
  <p class="note" style="margin:4px 0 0">أنشئ تقاريرك وجرّبها مجاناً. بعد الشراء يصلك كود يبدأ بـ SHD — الصقه هنا لطباعة تقاريرك وحفظها صوراً بلا علامة «معاينة»، وبلا حد لعدد التقارير.</p>
@@ -126,7 +137,8 @@ select::-ms-expand{display:none}
 <div class="layout">
  <aside>
   <div class="card"><div class="row"><h2 style="margin:0">تقاريري</h2><div class="spacer"></div><button class="btn small primary" id="add">+ جديد</button></div>
-   <div class="list" id="list" style="margin-top:10px"></div></div>
+   <div class="list" id="list" style="margin-top:10px"></div>
+   <div class="saved" id="savedNote">✓ تقاريرك محفوظة تلقائيًا في الأداة — ارجع لها من هنا متى ما بغيت</div></div>
   <div class="card"><h2>بيانات ثابتة</h2><p class="note" style="margin:0 0 8px">تظهر في رأس كل تقرير وتوقيعه.</p>
    <div class="f"><label for="s_admin">الإدارة العامة للتعليم بـ</label><input id="s_admin" data-s="admin" placeholder="منطقة الرياض"></div>
    <div class="f"><label for="s_office">مكتب التعليم</label><input id="s_office" data-s="office" placeholder="مكتب تعليم الشمال"></div>
@@ -184,9 +196,11 @@ var THEMES=[["#0a6d73","#e3f1f0"],["#1b7d5a","#e2f2ea"],["#1d4f8a","#e5edf7"],["
 /* ===== التخزين (IndexedDB لأن الصور كبيرة) ===== */
 var DB=null;function idb(){return new Promise(function(ok){try{var r=indexedDB.open("mj_shawahid",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onsuccess=function(){DB=r.result;ok(DB)};r.onerror=function(){ok(null)}}catch(e){ok(null)}})}
 function load(){return idb().then(function(db){if(!db)return null;return new Promise(function(ok){try{var q=db.transaction("kv").objectStore("kv").get("state");q.onsuccess=function(){ok(q.result||null)};q.onerror=function(){ok(null)}}catch(e){ok(null)}})})}
-var saveT;function save(){clearTimeout(saveT);saveT=setTimeout(function(){if(!DB)return;try{DB.transaction("kv","readwrite").objectStore("kv").put(JSON.parse(JSON.stringify(S)),"state")}catch(e){toast("تعذّر الحفظ — مساحة المتصفح ممتلئة")}},400)}
+var saveT;function save(){clearTimeout(saveT);saveT=setTimeout(function(){if(!DB)return;try{DB.transaction("kv","readwrite").objectStore("kv").put(JSON.parse(JSON.stringify(S)),"state");savedFlash()}catch(e){toast("تعذّر الحفظ — مساحة المتصفح ممتلئة")}if(window.__syncSoon)window.__syncSoon()},400)}
+function savedFlash(){var n=document.getElementById("savedNote");if(!n)return;var d=new Date();n.textContent="✓ حُفظ تلقائيًا في الأداة "+AN(("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2))+" — تقاريرك هنا متى ما رجعت"}
+function mark(r){r.u=Date.now()}function tsk(k){S.ts[k]=Date.now()}
 var S,DIRTY=true,paT=null,PA_ALL=false,DEF_EMPTY="—",DEF_PH="أضف صور الشاهد";
-function normS(){S.school=S.school||{};if(!("gender" in S.school))S.school.gender="";S.sigs=Object.assign({me:"",boss:""},S.sigs||{});S.opt=Object.assign({empty:"msg",emptyMsg:DEF_EMPTY},S.opt||{})}
+function normS(){S.school=S.school||{};if(!("gender" in S.school))S.school.gender="";S.sigs=Object.assign({me:"",boss:""},S.sigs||{});S.opt=Object.assign({empty:"msg",emptyMsg:DEF_EMPTY},S.opt||{});S.ts=S.ts||{};S.del=S.del||{}}
 /* ===== الأرقام العربية وصياغة الألقاب بحسب الجنس (على كل نص ظاهر) ===== */
 var GEN_RE=/([^\s<>"'،,.()«»]+)\/ـة/g,ARD="٠١٢٣٤٥٦٧٨٩";
 function gtx(s){var g=S&&S.school&&S.school.gender;if(g==="m")s=s.replace(GEN_RE,"$1");else if(g==="f")s=s.replace(GEN_RE,"$1ة");return s.replace(/[0-9]/g,function(d){return ARD[d]})}
@@ -225,30 +239,30 @@ function renderEditor(){var r=cur();
  '<div class="thumbs">'+r.photos.map(function(p,k){return '<div class="thumb"><img src="'+p+'" alt=""><button data-k="'+k+'" aria-label="حذف الصورة">×</button></div>'}).join("")+'</div></div>'+
  '<div class="card"><h2>اللون</h2><div class="swatches">'+THEMES.map(function(t,k){return '<button class="sw" data-t="'+k+'" aria-pressed="'+(+r.theme===k)+'" style="background:'+t[0]+'" aria-label="لون '+AN(k+1)+'"></button>'}).join("")+'</div></div>';
  $("#editor").innerHTML=h;
- $$("#editor [data-r]").forEach(function(i){i.addEventListener(i.tagName==="SELECT"||i.type==="date"?"change":"input",function(){r[i.dataset.r]=i.value;save();renderPreview();if(i.dataset.r==="title"||i.dataset.r==="date")renderList()})});
- $("#r_show").addEventListener("change",function(){r.showResults=this.checked;save();renderPreview()});
+ $$("#editor [data-r]").forEach(function(i){i.addEventListener(i.tagName==="SELECT"||i.type==="date"?"change":"input",function(){r[i.dataset.r]=i.value;mark(r);save();renderPreview();if(i.dataset.r==="title"||i.dataset.r==="date")renderList()})});
+ $("#r_show").addEventListener("change",function(){r.showResults=this.checked;mark(r);save();renderPreview()});
  $("#r_type").addEventListener("change",function(){var t=T[this.value],touched=r.desc&&r.desc!==T[r.type].d;
   if(touched&&!confirm("استبدال الأهداف والوصف بقالب «"+this.value+"»؟")){this.value=r.type;return}
-  r.type=this.value;if(!r.title||T[r.title])r.title=this.value==="تقرير مخصّص"?"":this.value;r.item=t.i;r.goals=t.g.join("\n");r.desc=t.d;r.results=t.r;save();renderAll()});
- $$("#editor .sw").forEach(function(b){b.addEventListener("click",function(){r.theme=+b.dataset.t;save();renderEditor();renderPreview()})});
- $$("#editor .thumb button").forEach(function(b){b.addEventListener("click",function(){r.photos.splice(+b.dataset.k,1);save();renderAll()})});
+  r.type=this.value;if(!r.title||T[r.title])r.title=this.value==="تقرير مخصّص"?"":this.value;r.item=t.i;r.goals=t.g.join("\n");r.desc=t.d;r.results=t.r;mark(r);save();renderAll()});
+ $$("#editor .sw").forEach(function(b){b.addEventListener("click",function(){r.theme=+b.dataset.t;mark(r);save();renderEditor();renderPreview()})});
+ $$("#editor .thumb button").forEach(function(b){b.addEventListener("click",function(){r.photos.splice(+b.dataset.k,1);mark(r);save();renderAll()})});
  var dz=$("#drop"),fi=$("#files");dz.addEventListener("click",function(){fi.click()});
  ["dragover","dragenter"].forEach(function(e){dz.addEventListener(e,function(ev){ev.preventDefault();dz.classList.add("over")})});["dragleave","drop"].forEach(function(e){dz.addEventListener(e,function(ev){ev.preventDefault();dz.classList.remove("over")})});
  dz.addEventListener("drop",function(ev){addPhotos(ev.dataTransfer.files)});fi.addEventListener("change",function(){addPhotos(fi.files);fi.value=""});
- $("#dup").addEventListener("click",function(){var c=JSON.parse(JSON.stringify(r));c.id=uid();c.title=r.title+" (نسخة)";S.reports.splice(S.reports.indexOf(r)+1,0,c);S.cur=c.id;save();renderAll();toast("نُسخ التقرير")});
- $("#del").addEventListener("click",function(){if(!confirm("حذف هذا التقرير؟"))return;S.reports.splice(S.reports.indexOf(r),1);if(!S.reports.length)S.reports.push(newReport());S.cur=S.reports[0].id;save();renderAll()});
+ $("#dup").addEventListener("click",function(){var c=JSON.parse(JSON.stringify(r));c.id=uid();c.title=r.title+" (نسخة)";mark(c);S.reports.splice(S.reports.indexOf(r)+1,0,c);S.cur=c.id;save();renderAll();toast("نُسخ التقرير")});
+ $("#del").addEventListener("click",function(){if(!confirm("حذف هذا التقرير؟"))return;S.del[r.id]=Date.now();S.reports.splice(S.reports.indexOf(r),1);if(!S.reports.length)S.reports.push(newReport());S.cur=S.reports[0].id;save();renderAll()});
 }
 function shrink(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();i.onload=function(){var m=1400,s=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.82))};i.onerror=function(){URL.revokeObjectURL(u);no()};i.src=u})}
 function addPhotos(list){var r=cur(),fs=Array.prototype.slice.call(list).filter(function(f){return /^image\//.test(f.type)}),room=6-r.photos.length;
  if(!fs.length)return;if(room<=0){toast("الحد ٦ صور لكل تقرير");return}if(fs.length>room)toast("أُضيفت أول "+AN(room)+" صور فقط");
- Promise.all(fs.slice(0,room).map(function(f){return shrink(f).catch(function(){return null})})).then(function(a){a.filter(Boolean).forEach(function(d){r.photos.push(d)});save();renderAll()})}
+ Promise.all(fs.slice(0,room).map(function(f){return shrink(f).catch(function(){return null})})).then(function(a){a.filter(Boolean).forEach(function(d){r.photos.push(d)});mark(r);save();renderAll()})}
 /* ===== صفحة التقرير ===== */
 function qrSVG(u){try{var q=qrcode(0,"M");q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:0})}catch(e){return ""}}
 function sheet(r,wm){var s=S.school,t=THEMES[+r.theme||0],n=r.photos.length,cls=n<=1?"n1":n===2?"n2":n===3?"n3":n===4?"n4":"n6";
  var goals=String(r.goals||"").split(/\n/).map(function(x){return x.trim()}).filter(Boolean);
  var info=[["التاريخ",r.date?dayName(r.date)+" "+hijri(r.date)+'<br><span style="font-size:8.6pt;color:#5b7476">'+greg(r.date)+'</span>':"—"],["المكان / الصف",esc(r.place)||"—"],["المستفيدون",(esc(r.benef)||"—")+(r.count?" ("+esc(r.count)+")":"")],["المنفذ/ـة",(esc(s.name)||"—")+(s.role?'<br><span style="font-size:8.6pt;color:#5b7476">'+esc(s.role)+'</span>':"")],["عنصر الأداء الوظيفي","("+AN(+r.item+1)+") "+ITEMS[+r.item]],["المدرسة",esc(s.school)||"—"]];
  var O=S.opt||{},EM=O.empty||"msg",MS=String(O.emptyMsg||"").trim(),none=function(){return EM==="msg"&&MS?'<p class="sh-none">'+esc(MS)+'</p>':''};
- var ph=n?r.photos.slice(0,6).map(function(p){return '<div style="background-image:url('+p+')"></div>'}).join(""):'<div class="ph0">'+(EM==="msg"?esc(MS===DEF_EMPTY?DEF_PH:MS):'')+'</div>';
+ var ph=n?r.photos.slice(0,6).map(function(p){return '<div class="ph" style="background-image:url('+p+')"></div>'}).join(""):'<div class="ph0">'+(EM==="msg"?esc(MS===DEF_EMPTY?DEF_PH:MS):'')+'</div>';
  var desc=String(r.desc||"").trim(),bx=[];
  if(goals.length||EM!=="hide")bx.push('<div class="sh-box"><h4>الأهداف</h4>'+(goals.length?'<ul>'+goals.map(function(g){return '<li>'+esc(g)+'</li>'}).join("")+'</ul>':none())+'</div>');
  if(desc||EM!=="hide")bx.push('<div class="sh-box"><h4>وصف التنفيذ</h4>'+(desc?'<p>'+esc(r.desc)+'</p>':none())+'</div>');
@@ -267,20 +281,20 @@ function renderPreview(){var r=cur();$("#pvscale").innerHTML=sheet(r,!ACTIVE);fi
 function fitPreview(){var b=$("#pvbox"),s=$("#pvscale"),sh=s.firstChild;if(!sh)return;var w=b.clientWidth-24,k=Math.min(1,w/sh.offsetWidth);s.style.transform="scale("+k+")";s.style.height=(sh.offsetHeight*k)+"px";s.style.width=sh.offsetWidth+"px"}
 window.addEventListener("resize",fitPreview);
 /* ===== المدرسة ===== */
-function renderSchool(){$$("[data-s]").forEach(function(i){i.value=S.school[i.dataset.s]||"";if(!i._b){i._b=1;i.addEventListener("input",function(){S.school[i.dataset.s]=i.value;save();renderPreview()})}});renderGender();renderSigs();syncOpt()}
+function renderSchool(){$$("[data-s]").forEach(function(i){i.value=S.school[i.dataset.s]||"";if(!i._b){i._b=1;i.addEventListener("input",function(){S.school[i.dataset.s]=i.value;tsk("school."+i.dataset.s);save();renderPreview()})}});renderGender();renderSigs();syncOpt()}
 function renderGender(){$$("#genderSeg button").forEach(function(b){b.setAttribute("aria-pressed",S.school.gender===b.dataset.g?"true":"false")})}
-$$("#genderSeg button").forEach(function(b){b.addEventListener("click",function(){S.school.gender=b.dataset.g;save();renderGender();txAll();toast(b.dataset.g==="m"?"تُصاغ الألقاب بصيغة المذكر":"تُصاغ الألقاب بصيغة المؤنث")})});
+$$("#genderSeg button").forEach(function(b){b.addEventListener("click",function(){S.school.gender=b.dataset.g;tsk("school.gender");save();renderGender();txAll();toast(b.dataset.g==="m"?"تُصاغ الألقاب بصيغة المذكر":"تُصاغ الألقاب بصيغة المؤنث")})});
 function syncOpt(){$("#optEmpty").value=S.opt.empty;$("#optEmptyMsg").value=S.opt.emptyMsg;$("#optEmptyMsg").hidden=S.opt.empty!=="msg"}
-$("#optEmpty").addEventListener("change",function(){S.opt.empty=this.value;save();syncOpt();renderPreview()});
-$("#optEmptyMsg").addEventListener("input",function(){S.opt.emptyMsg=this.value;save();renderPreview()});
+$("#optEmpty").addEventListener("change",function(){S.opt.empty=this.value;tsk("opt");save();syncOpt();renderPreview()});
+$("#optEmptyMsg").addEventListener("input",function(){S.opt.emptyMsg=this.value;tsk("opt");save();renderPreview()});
 /* ===== التواقيع (رسم أو رفع صورة) ===== */
 var sigTarget=null;
-function setSig(k,d){S.sigs[k]=d;save();renderSigs();renderPreview();toast("أُضيف التوقيع")}
+function setSig(k,d){S.sigs[k]=d;tsk("sigs");save();renderSigs();renderPreview();toast("أُضيف التوقيع")}
 function renderSigs(){var box=$("#sigSlots");box.innerHTML=[["me","توقيع المنفذ/ـة"],["boss","توقيع قائد/ـة المدرسة"]].map(function(x){var k=x[0],d=S.sigs[k];
   return '<div class="sig-slot"><b style="font-size:13px">'+x[1]+'</b><div class="sig-prev">'+(d?'<img src="'+d+'" alt="">':'لا يوجد توقيع')+'</div><div class="row" style="gap:6px"><button type="button" class="btn small" data-sdraw="'+k+'">ارسم</button><button type="button" class="btn small" data-sup="'+k+'">رفع صورة</button>'+(d?'<button type="button" class="btn small danger" data-sdel="'+k+'">حذف</button>':'')+'</div></div>'}).join("");
  $$("[data-sdraw]",box).forEach(function(b){b.addEventListener("click",function(){drawSig(b.dataset.sdraw)})});
  $$("[data-sup]",box).forEach(function(b){b.addEventListener("click",function(){sigTarget=b.dataset.sup;$("#sigPick").click()})});
- $$("[data-sdel]",box).forEach(function(b){b.addEventListener("click",function(){S.sigs[b.dataset.sdel]="";save();renderSigs();renderPreview()})})}
+ $$("[data-sdel]",box).forEach(function(b){b.addEventListener("click",function(){S.sigs[b.dataset.sdel]="";tsk("sigs");save();renderSigs();renderPreview()})})}
 function readSig(f){return new Promise(function(ok,no){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){var s=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement("canvas"),png=f.type==="image/png";c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);var x=c.getContext("2d");if(!png){x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height)}x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL(png?"image/png":"image/jpeg",.9))};i.onerror=function(){URL.revokeObjectURL(u);no()};i.src=u})}
 $("#sigPick").addEventListener("change",function(e){var f=e.target.files[0];e.target.value="";if(!f||!sigTarget)return;readSig(f).then(function(d){setSig(sigTarget,d)}).catch(function(){toast("تعذّر قراءة الصورة")})});
 function drawSig(k){
@@ -325,11 +339,94 @@ function openAct(){$("#actPanel").hidden=false;$("#actMsg").textContent=ACTIVE?"
 $("#btnAct").addEventListener("click",openAct);$("#actClose").addEventListener("click",function(){$("#actPanel").hidden=true});
 $("#actForm").addEventListener("submit",function(e){e.preventDefault();var c=norm($("#actCode").value),m=$("#actMsg");
  if(c.length<8){m.className="msg err";m.textContent="اكتب الكود كاملاً كما وصلك، مثل SHD-7K3P-Q9WM.";return}
- sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)>=0){try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}setActive(true);m.className="msg ok";m.textContent="تم التفعيل — اطبع تقاريرك أو احفظها صوراً.";toast("تم التفعيل");setTimeout(function(){$("#actPanel").hidden=true},1500)}else{m.className="msg err";m.textContent="الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب."}}).catch(function(){m.className="msg err";m.textContent="افتح الصفحة في متصفح حديث لإتمام التفعيل."})});
+ sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)>=0){try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}setActive(true);m.className="msg ok";m.textContent="تم التفعيل — اطبع تقاريرك أو احفظها صوراً. وربطنا المزامنة: اكتب الكود نفسه على جهازك الثاني وتنتقل تقاريرك له.";syLink(c);toast("تم التفعيل");setTimeout(function(){$("#actPanel").hidden=true},4000)}else{m.className="msg err";m.textContent="الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب."}}).catch(function(){m.className="msg err";m.textContent="افتح الصفحة في متصفح حديث لإتمام التفعيل."})});
 try{var h0=localStorage.getItem("mj_shawahid_act");if(h0&&HASHES.indexOf(h0)>=0)ACTIVE=true}catch(e){}
+/* ===== المزامنة بين الأجهزة (بكود الشراء، عبر خادم مجودة) =====
+   كل تقرير مختوم بوقت آخر تعديل (u)، والبيانات الثابتة والتواقيع والخيارات بوقت لكل قسم (S.ts)، والمحذوف في S.del.
+   الدمج: الأحدث يفوز لكل تقرير/قسم، والتقارير من الجهازين تُجمع. الصور تُرفع ملفات مستقلة (img-<بصمة>) ولا تتكرر. */
+var SYNC_API="https://rsvp.majoodah.com/api/adaasync/shawahid",SK="mj_shawahid_sync",SY={code:"",rev:0,blobs:{},busy:false,again:false,last:null,t:null,lastAt:null};
+try{var sj=JSON.parse(localStorage.getItem(SK)||"null");if(sj&&sj.code){SY.code=sj.code;SY.rev=sj.rev||0}}catch(e){}
+function sySave(){try{if(SY.code)localStorage.setItem(SK,JSON.stringify({code:SY.code,rev:SY.rev}));else localStorage.removeItem(SK)}catch(e){}}
+var SYT={off:"مزامنة الأجهزة",ok:"✓ متزامن",busy:"جارٍ المزامنة…",err:"المزامنة متوقفة"};
+function syUI(st,msg,cls){var b=$("#btnSync");b.dataset.s=st;$("span",b).textContent=SYT[st];
+ var on=!!SY.code;$("#syncCode").hidden=on;$("#syncGo").hidden=on;$("#syncNow").hidden=!on;$("#syncOff").hidden=!on;
+ $("#syncIntro").textContent=on?"هذا الجهاز مربوط. أي تقرير تضيفه أو تعدّله هنا يوصل لأجهزتك الثانية تلقائيًا، ولو انقطع النت يُحفظ هنا ويُرسل لما يرجع.":"اكتب كود الشراء نفسه (يبدأ بـ SHD) على الجوال والآيباد والكمبيوتر، وتنتقل تقاريرك وصورها وتواقيعك بينها تلقائيًا. الكود نفسه يفعّل الطباعة على كل جهاز.";
+ var m=$("#syncMsg");if(msg!=null){m.textContent=msg;m.className="msg"+(cls?" "+cls:"")}
+ else if(st==="ok"&&SY.lastAt){m.className="msg ok";m.textContent="آخر مزامنة "+AN(("0"+SY.lastAt.getHours()).slice(-2)+":"+("0"+SY.lastAt.getMinutes()).slice(-2))}}
+function api(path,o){o=o||{};o.headers=Object.assign({"X-Sync-Code":SY.code},o.headers||{});o.cache="no-store";
+ return fetch(SYNC_API+path,o).then(function(r){if(r.status===409)return r.json().then(function(j){var e=new Error("conflict");e.j=j;throw e});
+  if(!r.ok){var e=new Error("http");e.status=r.status;throw e}return r})}
+var PID=new Map();
+function pidOf(d){if(PID.has(d))return Promise.resolve(PID.get(d));return sha(d.slice(d.indexOf(",")+1)).then(function(h){var id="img-"+h.slice(0,32);PID.set(d,id);return id})}
+function realReps(st){return (st.reports||[]).filter(function(r){return r.u})}
+function sig(st){var t=st.ts||{},d=st.del||{};return JSON.stringify([Object.keys(t).sort().map(function(k){return k+":"+t[k]}),Object.keys(d).sort().map(function(k){return k+":"+d[k]}),realReps(st).map(function(r){return r.id+":"+r.u}).sort()])}
+function allPids(){var a=[];S.reports.forEach(function(r){r.photos.forEach(function(d){a.push(pidOf(d))})});return Promise.all(a)}
+function blobURL(b){return new Promise(function(ok,no){var f=new FileReader();f.onload=function(){ok(f.result)};f.onerror=no;f.readAsDataURL(b)})}
+/* صور التقارير في نسخة السحابة: بصمات ← صور فعلية (من الجهاز إن وُجدت، وإلا تُنزَّل) */
+function fromCloud(cs){return allPids().then(function(){var have={};PID.forEach(function(id,d){have[id]=d});var jobs=[];
+ (cs.reports||[]).forEach(function(r){r.photos=(r.photos||[]).slice();r.photos.forEach(function(id,k){if(/^data:/.test(id))return;if(have[id]){r.photos[k]=have[id];return}
+  jobs.push(function(){return api("/blob/"+id).then(function(x){return x.blob()}).then(blobURL).then(function(d){PID.set(d,id);have[id]=d;r.photos[k]=d})})})});
+ return jobs.reduce(function(p,j){return p.then(j)},Promise.resolve()).then(function(){return cs})})}
+function merge(L,C){var o={ts:{}},K=["sigs","opt"],lt=L.ts||{},ct=C.ts||{};
+ K.forEach(function(k){o[k]=(ct[k]||0)>(lt[k]||0)?C[k]:L[k];o.ts[k]=Math.max(lt[k]||0,ct[k]||0)});
+ /* البيانات الثابتة حقلاً حقلاً: لو عبّى جهاز المدرسة والثاني الاسم، يبقى الاثنان */
+ var ls=L.school||{},cs=C.school||{};o.school={};
+ Object.keys(Object.assign({},ls,cs)).forEach(function(k){var a=lt["school."+k]||lt.school||0,b=ct["school."+k]||ct.school||0;
+  o.school[k]=b>a?cs[k]:(k in ls?ls[k]:cs[k]);var m=Math.max(lt["school."+k]||0,ct["school."+k]||0);if(m)o.ts["school."+k]=m});
+ o.del=Object.assign({},C.del||{});Object.keys(L.del||{}).forEach(function(id){o.del[id]=Math.max(o.del[id]||0,L.del[id])});
+ var m={};(C.reports||[]).forEach(function(r){if(r&&r.id)m[r.id]=r});realReps(L).forEach(function(r){var c=m[r.id];if(!c||r.u>=(c.u||0))m[r.id]=r});
+ var reps=Object.keys(m).map(function(k){return m[k]}).filter(function(r){return !(o.del[r.id]>=(r.u||0))});
+ reps.sort(function(a,b){return a.id<b.id?1:a.id>b.id?-1:0});
+ if(!reps.length){var p=L.reports.filter(function(r){return !r.u&&!o.del[r.id]});reps=p.length?p:[newReport()]}
+ o.reports=reps;return o}
+function apply(o){var before=sig(S);S.school=o.school||{};S.sigs=o.sigs||{};S.opt=o.opt||{};S.ts=o.ts;S.del=o.del;S.reports=o.reports;
+ if(!S.reports.some(function(r){return r.id===S.cur}))S.cur=S.reports[0].id;normS();
+ if(sig(S)===before)return;
+ var a=document.activeElement,aid=a&&a.id,ss=a&&a.selectionStart,se=a&&a.selectionEnd;
+ try{DB&&DB.transaction("kv","readwrite").objectStore("kv").put(JSON.parse(JSON.stringify(S)),"state")}catch(e){}
+ renderSchool();renderAll();txAll();
+ if(aid){var n=document.getElementById(aid);if(n&&n!==document.activeElement){try{n.focus();if(ss!=null)n.setSelectionRange(ss,se)}catch(e){}}}}
+function toCloud(){var reps=realReps(S);return allPids().then(function(){return {v:1,school:S.school,sigs:S.sigs,opt:S.opt,ts:S.ts,del:S.del,
+ reports:reps.map(function(r){var c=Object.assign({},r);c.photos=r.photos.map(function(d){return PID.get(d)});return c})}})}
+function push(n){n=n||0;if(sig(S)===SY.last)return Promise.resolve();var s0=sig(S);
+ return toCloud().then(function(cs){var need=[];realReps(S).forEach(function(r){r.photos.forEach(function(d){var id=PID.get(d);if(!SY.blobs[id]&&need.every(function(x){return x[0]!==id}))need.push([id,d])})});
+  return need.reduce(function(p,x){return p.then(function(){return fetch(x[1]).then(function(r){return r.blob()}).then(function(b){return api("/blob/"+x[0],{method:"PUT",headers:{"Content-Type":b.type||"image/jpeg"},body:b})}).then(function(){SY.blobs[x[0]]=1})})},Promise.resolve())
+  .then(function(){return api("/state",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rev:SY.rev,state:cs})})})
+  .then(function(r){return r.json()}).then(function(j){SY.rev=j.rev;SY.last=s0;sySave()})
+  .catch(function(e){if(e.message==="conflict"&&n<3){var j=e.j||{};SY.rev=j.rev||0;
+   return (j.state&&j.state.reports?fromCloud(j.state).then(function(c){apply(merge(S,c));SY.last=sig(j.state)}):Promise.resolve()).then(function(){return push(n+1)})}throw e})})}
+function syncNow(){if(!SY.code)return Promise.resolve();if(SY.busy){SY.again=true;return Promise.resolve()}SY.busy=true;syUI("busy");
+ return api("/state").then(function(r){return r.json()}).then(function(j){SY.blobs={};(j.blobs||[]).forEach(function(id){SY.blobs[id]=1});
+   var cs=j.state;if(!(cs&&cs.reports)){SY.rev=j.rev||0;SY.last=null;return}
+   var cl=sig(cs);return fromCloud(cs).then(function(c){apply(merge(S,c));SY.rev=j.rev;SY.last=cl})})
+  .then(function(){return push()})
+  .then(function(){SY.busy=false;SY.lastAt=new Date();sySave();syUI("ok");if(SY.again){SY.again=false;syncSoon()}})
+  .catch(function(e){SY.busy=false;SY.again=false;var st=e&&e.status;
+   if(st===401){syUI("err","الكود ما انقبل للمزامنة. تأكد إنه كود الشواهد (SHD) نفسه اللي وصلك.","err")}
+   else if(st===413){syUI("err","امتلأت مساحة المزامنة لحسابك. احذف تقارير قديمة فيها صور كثيرة وجرّب.","err")}
+   else{syUI("err","تعذّر الاتصال بالمزامنة — تقاريرك محفوظة على هذا الجهاز، وبنحاول مرة ثانية تلقائيًا.","err");clearTimeout(SY.t);SY.t=setTimeout(syncNow,30000)}})}
+function syncSoon(){if(!SY.code)return;clearTimeout(SY.t);SY.t=setTimeout(syncNow,2500)}
+window.__syncSoon=syncSoon;
+function syLink(c){SY.code=c;SY.rev=0;SY.last=null;sySave();syUI("busy","جارٍ ربط هذا الجهاز…");return syncNow().then(function(){if(SY.code&&$("#btnSync").dataset.s==="ok")syUI("ok","تم الربط ✓ اكتب الكود نفسه على جهازك الثاني، وتوصله تقاريرك تلقائيًا.","ok")})}
+function openSync(){$("#syncPanel").hidden=false;$("#actPanel").hidden=true;syUI(SY.code?$("#btnSync").dataset.s:"off");window.scrollTo(0,0);if(!SY.code)setTimeout(function(){$("#syncCode").focus()},50)}
+$("#btnSync").addEventListener("click",openSync);$("#syncClose").addEventListener("click",function(){$("#syncPanel").hidden=true});
+$("#syncNow").addEventListener("click",function(){syncNow()});
+$("#syncOff").addEventListener("click",function(){if(!confirm("فك ربط هذا الجهاز؟ تقاريرك تبقى عليه، بس ما عاد تتزامن."))return;SY.code="";SY.rev=0;SY.last=null;sySave();syUI("off","فُك الربط. تقاريرك باقية على هذا الجهاز.")});
+$("#syncForm").addEventListener("submit",function(e){e.preventDefault();var c=norm($("#syncCode").value),m=$("#syncMsg");
+ if(c.length<8){m.className="msg err";m.textContent="اكتب الكود كاملاً كما وصلك، مثل SHD-7K3P-Q9WM.";return}
+ sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)<0){m.className="msg err";m.textContent="الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب.";return}
+  try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}if(!ACTIVE)setActive(true);syLink(c)})});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&SY.code)syncNow()});
+setInterval(function(){if(SY.code&&!document.hidden)syncNow()},45000);
+/* ترحيل البيانات القديمة (قبل المزامنة): كل تقرير فيه شغل يُعلَّم كمعدَّل حتى يُرفع */
+function pristine(r){var t=T[r.type];return t&&!r.photos.length&&!r.place&&!r.benef&&!r.count&&!r.qr&&r.desc===t.d&&r.goals===t.g.join("\n")&&r.results===t.r&&(r.title===r.type||(!r.title&&r.type==="تقرير مخصّص"))}
+function migrate(){if(S.v)return;S.reports.forEach(function(r){if(!r.u&&!pristine(r))r.u=1});
+ var sc=S.school;Object.keys(sc).forEach(function(k){if(sc[k])S.ts["school."+k]=S.ts["school."+k]||1});if(S.sigs.me||S.sigs.boss)S.ts.sigs=S.ts.sigs||1;
+ if(S.opt.empty!=="msg"||S.opt.emptyMsg!==DEF_EMPTY)S.ts.opt=S.ts.opt||1;S.v=1}
 /* ===== التشغيل ===== */
-$("#add").addEventListener("click",function(){var r=newReport();r.theme=cur()?cur().theme:0;S.reports.unshift(r);S.cur=r.id;save();renderAll();toast("تقرير جديد — اختر نوع الشاهد")});
-Promise.race([load(),new Promise(function(ok){setTimeout(function(){ok(null)},1500)})]).then(function(st){if(S)return;S=st||{school:{},reports:[]};if(!S.reports||!S.reports.length){S.reports=[newReport()]}if(!S.cur)S.cur=S.reports[0].id;normS();setActive(ACTIVE);renderSchool();renderAll();renderPA(false);txAll();if(document.fonts)document.fonts.ready.then(fitPreview)});
+$("#add").addEventListener("click",function(){var r=newReport();r.theme=cur()?cur().theme:0;mark(r);S.reports.unshift(r);S.cur=r.id;save();renderAll();toast("تقرير جديد — اختر نوع الشاهد")});
+Promise.race([load(),new Promise(function(ok){setTimeout(function(){ok(null)},1500)})]).then(function(st){if(S)return;S=st||{school:{},reports:[]};if(!S.reports||!S.reports.length){S.reports=[newReport()]}if(!S.cur)S.cur=S.reports[0].id;normS();migrate();setActive(ACTIVE);renderSchool();renderAll();renderPA(false);txAll();if(document.fonts)document.fonts.ready.then(fitPreview);
+ if(st)savedFlash();if(SY.code)syncNow();else syUI("off")});
 })();
 </script>
 
