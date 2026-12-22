@@ -109,6 +109,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 select{-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b8486' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-size:11px 8px!important;padding-inline-end:30px!important;text-overflow:ellipsis;cursor:pointer}
 select:dir(rtl){background-position:left 11px center!important}select:dir(ltr){background-position:right 11px center!important}
 select::-ms-expand{display:none}
+#listCard.flash{animation:lcf 1.6s ease-out}@keyframes lcf{0%,40%{box-shadow:0 0 0 3px var(--teal)}100%{box-shadow:0 0 0 0 transparent}}
+#btnList b{font-weight:600}
 </style>
 </head>
 <body>
@@ -116,6 +118,7 @@ select::-ms-expand{display:none}
 <header class="top"><div class="row">
  <div class="brand row"><div class="mark">شواهد</div><div><h1>مولّد تقارير الشواهد</h1><small>تقرير مصوّر بهوية الوزارة لكل نشاط — لملف الأداء الوظيفي</small></div></div>
  <div class="spacer"></div>
+ <button class="btn" id="btnList">تقاريري <b id="listCount"></b></button>
  <button class="btn" id="btnImg">حفظ صورة</button>
  <button class="btn" id="btnAll">طباعة الكل</button>
  <button class="btn primary" id="btnPrint">طباعة / PDF</button>
@@ -136,7 +139,7 @@ select::-ms-expand{display:none}
 </div>
 <div class="layout">
  <aside>
-  <div class="card"><div class="row"><h2 style="margin:0">تقاريري</h2><div class="spacer"></div><button class="btn small primary" id="add">+ جديد</button></div>
+  <div class="card" id="listCard"><div class="row"><h2 style="margin:0">تقاريري</h2><div class="spacer"></div><button class="btn small primary" id="add">+ جديد</button></div>
    <div class="list" id="list" style="margin-top:10px"></div>
    <div class="saved" id="savedNote">✓ تقاريرك محفوظة تلقائيًا في الأداة — ارجع لها من هنا متى ما بغيت</div></div>
   <div class="card"><h2>بيانات ثابتة</h2><p class="note" style="margin:0 0 8px">تظهر في رأس كل تقرير وتوقيعه.</p>
@@ -218,7 +221,7 @@ function hijri(iso){try{return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalq
 function greg(iso){try{return new Intl.DateTimeFormat("ar-EG-u-nu-arab",{day:"numeric",month:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(iso+"T00:00:00Z"))+"م"}catch(e){return iso}}
 function dayName(iso){try{return new Intl.DateTimeFormat("ar-SA",{weekday:"long",timeZone:"UTC"}).format(new Date(iso+"T00:00:00Z"))}catch(e){return ""}}
 /* ===== القائمة ===== */
-function renderList(){$("#list").innerHTML=S.reports.map(function(r){return '<button class="item" data-id="'+r.id+'" aria-current="'+(r.id===S.cur)+'"><b>'+esc(r.title||"بلا عنوان")+'</b><small>'+(r.date?hijri(r.date):"")+' · '+AN(r.photos.length)+' صور</small></button>'}).join("");
+function renderList(){var lc=document.getElementById("listCount");if(lc)lc.textContent="("+AN(S.reports.length)+")";$("#list").innerHTML=S.reports.map(function(r){return '<button class="item" data-id="'+r.id+'" aria-current="'+(r.id===S.cur)+'"><b>'+esc(r.title||"بلا عنوان")+'</b><small>'+(r.date?hijri(r.date):"")+' · '+AN(r.photos.length)+' صور</small></button>'}).join("");
  $$("#list .item").forEach(function(b){b.addEventListener("click",function(){S.cur=b.dataset.id;save();renderAll()})})}
 /* ===== المحرر ===== */
 function renderEditor(){var r=cur();
@@ -252,7 +255,8 @@ function renderEditor(){var r=cur();
  $("#dup").addEventListener("click",function(){var c=JSON.parse(JSON.stringify(r));c.id=uid();c.title=r.title+" (نسخة)";mark(c);S.reports.splice(S.reports.indexOf(r)+1,0,c);S.cur=c.id;save();renderAll();toast("نُسخ التقرير")});
  $("#del").addEventListener("click",function(){if(!confirm("حذف هذا التقرير؟"))return;S.del[r.id]=Date.now();S.reports.splice(S.reports.indexOf(r),1);if(!S.reports.length)S.reports.push(newReport());S.cur=S.reports[0].id;save();renderAll()});
 }
-function shrink(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();i.onload=function(){var m=1400,s=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.82))};i.onerror=function(){URL.revokeObjectURL(u);no()};i.src=u})}
+function hq(i,sx,sy,sw,sh,tw,th){var c=document.createElement("canvas"),x;c.width=Math.max(1,Math.round(sw));c.height=Math.max(1,Math.round(sh));x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(i,sx,sy,sw,sh,0,0,c.width,c.height);while(c.width/2>=tw&&c.height/2>=th){var n=document.createElement("canvas");n.width=Math.round(c.width/2);n.height=Math.round(c.height/2);x=n.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);c=n}if(c.width===tw&&c.height===th)return c;var o=document.createElement("canvas");o.width=tw;o.height=th;x=o.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(c,0,0,tw,th);return o}
+function shrink(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();i.onload=function(){var m=2400,s=Math.min(1,m/Math.max(i.width,i.height)),c=hq(i,0,0,i.width,i.height,Math.round(i.width*s),Math.round(i.height*s));URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.92))};i.onerror=function(){URL.revokeObjectURL(u);no()};i.src=u})}
 function addPhotos(list){var r=cur(),fs=Array.prototype.slice.call(list).filter(function(f){return /^image\//.test(f.type)}),room=6-r.photos.length;
  if(!fs.length)return;if(room<=0){toast("الحد ٦ صور لكل تقرير");return}if(fs.length>room)toast("أُضيفت أول "+AN(room)+" صور فقط");
  Promise.all(fs.slice(0,room).map(function(f){return shrink(f).catch(function(){return null})})).then(function(a){a.filter(Boolean).forEach(function(d){r.photos.push(d)});mark(r);save();renderAll()})}
@@ -324,12 +328,14 @@ function doPrint(all){if(!ACTIVE){openAct();toast("تُطبع بعلامة «م�
  imgsReady($("#printArea")).then(function(){setTimeout(function(){window.print()},ACTIVE?150:1000)})}
 window.addEventListener("beforeprint",function(){if(DIRTY||!$("#printArea").innerHTML)renderPA(PA_ALL)});
 window.addEventListener("afterprint",function(){if(PA_ALL)setTimeout(function(){renderPA(false)},50)});
+$("#btnList").addEventListener("click",function(){var c=$("#listCard"),t=$("header.top"),st=t&&/sticky|fixed/.test(getComputedStyle(t).position)?t.offsetHeight:0;window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-st-10,behavior:"smooth"});c.classList.remove("flash");void c.offsetWidth;c.classList.add("flash")});
 $("#btnPrint").addEventListener("click",function(){doPrint(false)});
 $("#btnAll").addEventListener("click",function(){doPrint(true)});
+function sharpPhotos(host,k){return Promise.all($$(".sh-photos div[style]",host).map(function(d){var m=/url\(["']?([^"')]+)/.exec(d.style.backgroundImage||""),w=d.clientWidth,h=d.clientHeight;if(!m||!w||!h)return null;return new Promise(function(ok){var i=new Image();i.onload=function(){try{var tw=Math.round(w*k),th=Math.round(h*k),r=Math.max(tw/i.width,th/i.height),sw=tw/r,sh=th/r;d.style.backgroundImage='url('+hq(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,tw,th).toDataURL("image/png")+')';d.style.backgroundSize="100% 100%"}catch(e){}ok()};i.onerror=function(){ok()};i.src=m[1]})}))}
 $("#btnImg").addEventListener("click",function(){if(!ACTIVE){openAct();toast("حفظ الصورة يتطلب التفعيل");return}
  if(!window.html2canvas){toast("تعذّر تحميل أداة الصور — تأكد من الاتصال");return}
  var host=document.createElement("div");host.style.cssText="position:fixed;left:-10000px;top:0";host.innerHTML=sheet(cur(),false);document.body.appendChild(host);toast("جارٍ تجهيز الصورة…");
- (document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return html2canvas(host.firstChild,{scale:2,backgroundColor:"#fff",useCORS:true})}).then(function(c){var a=document.createElement("a");a.href=c.toDataURL("image/jpeg",.92);a.download=(cur().title||"تقرير-شاهد")+".jpg";document.body.appendChild(a);a.click();a.remove();host.remove();toast("حُفظت الصورة")}).catch(function(){host.remove();toast("تعذّر حفظ الصورة — استخدم الطباعة PDF")})});
+ (document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return sharpPhotos(host,3)}).then(function(){return html2canvas(host.firstChild,{scale:3,backgroundColor:"#fff",useCORS:true})}).then(function(c){var a=document.createElement("a");a.href=c.toDataURL("image/jpeg",.96);a.download=(cur().title||"تقرير-شاهد")+".jpg";document.body.appendChild(a);a.click();a.remove();host.remove();toast("حُفظت الصورة")}).catch(function(){host.remove();toast("تعذّر حفظ الصورة — استخدم الطباعة PDF")})});
 /* ===== التفعيل ===== */
 var ACTIVE=false;
 function sha(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")})}
