@@ -448,13 +448,16 @@ $("#btnImg").addEventListener("click",function(){if(!ACTIVE){openAct();toast("ح
 /* ===== التفعيل ===== */
 var ACTIVE=false;
 function sha(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")})}
-function norm(c){var s=String(c||"").toUpperCase(),m=s.match(/(SHD|TCH)[\s\-_]*([A-Z0-9]{4})[\s\-_]*([A-Z0-9]{4})/);return m?(m[1]+m[2]+m[3]):s.replace(/[^A-Z0-9]/g,"")}
+function mjD(c){return String(c||"").replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-1632)}).replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-1776)}).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,"")}
+var MJ_TOOLS={SHD:["مولّد تقارير الشواهد","shawahid.majoodah.com"],TAH:["محلّل نتائج الاختبارات","tahlil.majoodah.com"],ADAA:["ملف الأداء الوظيفي","adaa.majoodah.com"],PLN:["خطة التحسين المدرسية","khutta.majoodah.com"],NFS:["محلّل نتائج نافس","nafs.majoodah.com"],CAL:["التقويم الدراسي","taqweem.majoodah.com"],EID:["خطة عيد العائلة","eid.majoodah.com"],OPEN:["خطة اليوم المفتوح","openday.majoodah.com"],QLM:["قلمي الأحمر","qalamialahmar.com"],CRT:["الشهادات","shahadat.majoodah.com"],QAED:["ملف الأداء لقائد المدرسة","adaa.majoodah.com/qaed"],WKEL:["ملف الأداء لوكيل المدرسة","adaa.majoodah.com/wakeel"],MWJH:["ملف الأداء للموجه الطلابي","adaa.majoodah.com/muwajjih"]};
+function mjErr(c,own,def){var k=Object.keys(MJ_TOOLS);for(var i=0;i<k.length;i++){if(own.indexOf(k[i])<0&&c.indexOf(k[i])===0){var t=MJ_TOOLS[k[i]];return "هذا الكود تابع لأداة ثانية: "+t[0]+". افتح "+t[1]+" وفعّله هناك، وكود هذي الأداة يبدأ بـ "+own[0]+"."}}return def}
+function norm(c){var s=mjD(c).toUpperCase(),m=s.match(/(SHD|TCH)[\s\-_]*([A-Z0-9]{4})[\s\-_]*([A-Z0-9]{4})/);return m?(m[1]+m[2]+m[3]):s.replace(/[^A-Z0-9]/g,"")}
 function setActive(v){ACTIVE=v;var b=$("#btnAct");b.textContent=v?"✓ مُفعّل":"تفعيل";b.classList.toggle("on",v);if(S)renderPreview()}
 function openAct(){$("#actPanel").hidden=false;$("#actMsg").textContent=ACTIVE?"مُفعّل على هذا المتصفح.":"";$("#actMsg").className="msg"+(ACTIVE?" ok":"");window.scrollTo(0,0);setTimeout(function(){$("#actCode").focus()},50)}
 $("#btnAct").addEventListener("click",openAct);$("#actClose").addEventListener("click",function(){$("#actPanel").hidden=true});
 $("#actForm").addEventListener("submit",function(e){e.preventDefault();var c=norm($("#actCode").value),m=$("#actMsg");
  if(c.length<8){m.className="msg err";m.textContent="اكتب الكود كاملاً كما وصلك، مثل SHD-7K3P-Q9WM.";return}
- sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)>=0){try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}setActive(true);m.className="msg ok";m.textContent="تم التفعيل — اطبع تقاريرك أو احفظها صوراً. وربطنا المزامنة: اكتب الكود نفسه على جهازك الثاني وتنتقل تقاريرك له.";syLink(c);toast("تم التفعيل");setTimeout(function(){$("#actPanel").hidden=true},4000)}else{m.className="msg err";m.textContent="الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب."}}).catch(function(){m.className="msg err";m.textContent="افتح الصفحة في متصفح حديث لإتمام التفعيل."})});
+ sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)>=0){try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}setActive(true);m.className="msg ok";m.textContent="تم التفعيل — اطبع تقاريرك أو احفظها صوراً. وربطنا المزامنة: اكتب الكود نفسه على جهازك الثاني وتنتقل تقاريرك له.";syLink(c);toast("تم التفعيل");setTimeout(function(){$("#actPanel").hidden=true},4000)}else{m.className="msg err";m.textContent=mjErr(c,["SHD","TCH"],"الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب.")}}).catch(function(){m.className="msg err";m.textContent="افتح الصفحة في متصفح حديث لإتمام التفعيل."})});
 try{var h0=localStorage.getItem("mj_shawahid_act");if(h0&&HASHES.indexOf(h0)>=0)ACTIVE=true}catch(e){}
 /* ===== المزامنة بين الأجهزة (بكود الشراء، عبر خادم مجودة) =====
    كل تقرير مختوم بوقت آخر تعديل (u)، والبيانات الثابتة والتواقيع والخيارات بوقت لكل قسم (S.ts)، والمحذوف في S.del.
@@ -529,7 +532,7 @@ $("#syncNow").addEventListener("click",function(){syncNow()});
 $("#syncOff").addEventListener("click",function(){if(!confirm("فك ربط هذا الجهاز؟ تقاريرك تبقى عليه، بس ما عاد تتزامن."))return;SY.code="";SY.rev=0;SY.last=null;sySave();syUI("off","فُك الربط. تقاريرك باقية على هذا الجهاز.")});
 $("#syncForm").addEventListener("submit",function(e){e.preventDefault();var c=norm($("#syncCode").value),m=$("#syncMsg");
  if(c.length<8){m.className="msg err";m.textContent="اكتب الكود كاملاً كما وصلك، مثل SHD-7K3P-Q9WM.";return}
- sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)<0){m.className="msg err";m.textContent="الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب.";return}
+ sha(APPKEY+":"+c).then(function(h){if(HASHES.indexOf(h)<0){m.className="msg err";m.textContent=mjErr(c,["SHD","TCH"],"الكود غير صحيح. تأكد من كتابته كما وصلك في رسالة الطلب.");return}
   try{localStorage.setItem("mj_shawahid_act",h)}catch(e){}if(!ACTIVE)setActive(true);syLink(c)})});
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&SY.code)syncNow()});
 setInterval(function(){if(SY.code&&!document.hidden)syncNow()},45000);
